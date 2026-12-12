@@ -2,6 +2,7 @@ import io
 import unicodedata
 import zipfile
 from pathlib import Path
+import pandas as pd
 import requests
 
 HEADERS_HTTP = {
@@ -142,3 +143,47 @@ def obter_arquivos_entrada() -> list[Path]:
     if opcao == "1":
         return carregar_csv_proprio()
     return extrair_inmet_automaticas()
+
+
+def _detectar_linha_cabecalho(caminho_csv: Path, encoding: str, max_linhas: int = 20) -> int:
+    """Localiza o índice da linha que contém o cabeçalho tabular do INMET."""
+    with open(caminho_csv, "r", encoding=encoding, errors="replace") as f:
+        for idx in range(max_linhas):
+            linha = f.readline()
+            if not linha:
+                break
+            linha_upper = linha.upper()
+            if "DATA" in linha_upper and (";" in linha or "," in linha):
+                return idx
+    return 0
+
+
+def ler_csv_para_colunas(caminho_csv: Path) -> pd.DataFrame:
+    """Lê um CSV do INMET e retorna um DataFrame estruturado em colunas."""
+    for encoding in ("utf-8-sig", "latin1", "cp1252"):
+        try:
+            skip = _detectar_linha_cabecalho(caminho_csv, encoding)
+            df = pd.read_csv(
+                caminho_csv,
+                sep=";",
+                decimal=",",
+                encoding=encoding,
+                skiprows=skip,
+            )
+            df = df.dropna(axis=1, how="all")
+            df.columns = [str(col).strip() for col in df.columns]
+            return df
+        except UnicodeDecodeError:
+            continue
+
+    raise ValueError(f"Não foi possível decodificar o arquivo: {caminho_csv}")
+
+
+def carregar_dataframes_entrada(caminhos_csv: list[Path]) -> list[pd.DataFrame]:
+    """Recebe a lista de Path de obter_arquivos_entrada() e devolve DataFrames em colunas."""
+    dfs: list[pd.DataFrame] = []
+    for arq in caminhos_csv:
+        df = ler_csv_para_colunas(arq)
+        df["arquivo_origem"] = arq.name
+        dfs.append(df)
+    return dfs
