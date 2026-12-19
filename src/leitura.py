@@ -14,14 +14,12 @@ HEADERS_HTTP = {
 
 
 def _normalizar_texto(texto: str) -> str:
-    """Remove acentos e converte para maiúsculas (ex: 'Catalão' -> 'CATALAO')."""
     nfkd = unicodedata.normalize("NFKD", texto.strip())
     sem_acento = "".join(c for c in nfkd if not unicodedata.combining(c))
     return sem_acento.upper()
 
 
 def _pedir_intervalo_anos() -> tuple[int, int]:
-    """Solicita e valida o intervalo de anos para download no INMET."""
     while True:
         try:
             ano_ini = int(input("Ano inicial (ex: 2007): ").strip())
@@ -34,7 +32,6 @@ def _pedir_intervalo_anos() -> tuple[int, int]:
 
 
 def carregar_csv_proprio() -> list[Path]:
-    """Carrega um arquivo CSV único ou todos os CSVs de uma pasta informada pelo usuário."""
     entrada = input("Informe o caminho do arquivo .csv (ou da pasta com CSVs): ").strip()
     caminho = Path(entrada.strip('"').strip("'"))
 
@@ -57,10 +54,6 @@ def carregar_csv_proprio() -> list[Path]:
 
 
 def extrair_inmet_automaticas() -> list[Path]:
-    """
-    Extrai dados históricos das estações automáticas do INMET (.zip anuais),
-    permitindo baixar a base global ou filtrar por uma cidade/estação específica.
-    """
     print("\n--- Extração INMET (Estações Automáticas) ---")
     print("[1] Cidade ou código de estação específica (ex: Catalão ou A034)")
     print("[2] Dados globais (todas as estações automáticas do INMET)")
@@ -131,7 +124,6 @@ def extrair_inmet_automaticas() -> list[Path]:
 
 
 def obter_arquivos_entrada() -> list[Path]:
-    """Menu interativo para selecionar CSV local ou extrair do INMET."""
     print("\n=== CARREGAMENTO DE DADOS METEOROLÓGICOS ===")
     print("[1] Usar meu próprio arquivo CSV (ou pasta local)")
     print("[2] Extrair automaticamente do INMET (Estações Automáticas)")
@@ -145,21 +137,24 @@ def obter_arquivos_entrada() -> list[Path]:
     return extrair_inmet_automaticas()
 
 
-def _detectar_linha_cabecalho(caminho_csv: Path, encoding: str, max_linhas: int = 20) -> int:
-    """Localiza o índice da linha que contém o cabeçalho tabular do INMET."""
+def _detectar_linha_cabecalho(caminho_csv: Path, encoding: str, max_linhas: int = 30) -> int:
     with open(caminho_csv, "r", encoding=encoding, errors="replace") as f:
         for idx in range(max_linhas):
             linha = f.readline()
             if not linha:
                 break
             linha_upper = linha.upper()
-            if "DATA" in linha_upper and (";" in linha or "," in linha):
+            if (
+                "DATA" in linha_upper
+                and ("HORA" in linha_upper or "UTC" in linha_upper)
+                and "FUNDA" not in linha_upper
+                and ";" in linha
+            ):
                 return idx
     return 0
 
 
 def ler_csv_para_colunas(caminho_csv: Path) -> pd.DataFrame:
-    """Lê um CSV do INMET e retorna um DataFrame estruturado em colunas."""
     for encoding in ("utf-8-sig", "latin1", "cp1252"):
         try:
             skip = _detectar_linha_cabecalho(caminho_csv, encoding)
@@ -180,7 +175,6 @@ def ler_csv_para_colunas(caminho_csv: Path) -> pd.DataFrame:
 
 
 def carregar_dataframes_entrada(caminhos_csv: list[Path]) -> list[pd.DataFrame]:
-    """Recebe a lista de Path de obter_arquivos_entrada() e devolve DataFrames em colunas."""
     dfs: list[pd.DataFrame] = []
     for arq in caminhos_csv:
         df = ler_csv_para_colunas(arq)

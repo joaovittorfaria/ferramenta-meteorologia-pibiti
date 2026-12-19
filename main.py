@@ -38,7 +38,6 @@ DEPENDENCIAS = {
 
 
 def garantir_dependencias() -> None:
-    """Verifica se todas as dependências estão instaladas e instala as faltantes via pip."""
     faltantes = [
         pacote_pip
         for modulo_import, pacote_pip in DEPENDENCIAS.items()
@@ -65,7 +64,6 @@ def garantir_dependencias() -> None:
 
 
 def garantir_estrutura_pastas() -> None:
-    """Garante que os diretórios de entrada e saída existam na primeira execução."""
     for pasta in ("data/raw", "data/processed", "outputs"):
         Path(pasta).mkdir(parents=True, exist_ok=True)
 
